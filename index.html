@@ -103,6 +103,7 @@ h2{font-size:clamp(30px,5vw,42px)}
 .cx input,.cx select{width:100%;min-height:52px;border:2px solid var(--vinho);border-radius:14px;background:#fff;padding:8px 14px;font:inherit;color:inherit}
 #t-form .erro{grid-column:1/-1}#t-form .btn{font-size:17px;min-height:52px;padding:10px 24px}
 .acoes{display:flex;gap:10px}#t-form{scroll-margin-top:80px}#t-lista .bts{display:flex;gap:4px}#t-lista .edit{background:#f6eae3;border-radius:12px}
+#g-form{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr auto;gap:14px 12px;align-items:end;margin-top:16px}#g-form .erro{grid-column:1/-1}#g-form .btn{min-height:52px}#guardado .val{font-size:19px;flex-wrap:wrap}
 #t-cont{margin:22px 0 4px}
 #t-lista li{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;border-top:1px solid #ead5c8;padding:6px 0}
 #t-lista label{display:grid;grid-template-columns:26px 1fr;gap:4px 12px;align-items:center;cursor:pointer;padding:7px 0;line-height:1.35;overflow-wrap:anywhere}
@@ -120,6 +121,7 @@ dialog::backdrop{background:#46261f99}
 dialog textarea{width:100%;height:300px;margin:14px 0;border:2px solid var(--vinho);border-radius:14px;padding:12px;font:15px/1.45 Figtree,sans-serif;color:inherit}
 [hidden]{display:none!important}
 @media(min-width:761px) and (max-width:1100px){.colagem{zoom:.68}}
+@media(max-width:980px){#g-form{grid-template-columns:1fr 1fr}#g-form .btn{grid-column:1/-1}}
 @media(max-width:760px){
 .cab{flex-wrap:wrap;gap:8px 14px}
 #t-form{grid-template-columns:1fr 1fr}.acoes{grid-column:1/-1}#t-form .acoes .btn{flex:1;min-width:0;padding:10px 12px}#t-lista li{grid-template-columns:1fr}#t-lista .bts{padding-left:30px;margin-top:-10px}#t-form .cx:nth-child(4){grid-column:1/-1}.cx{min-width:0}.cx input,.cx select{padding:8px 10px}
@@ -219,10 +221,11 @@ function valido(m,v){
  if(m.tipo==='marcos')return Array.isArray(v)&&v.length===m.marcos.length&&v.every(function(x){return typeof x==='boolean'});
  if(typeof v!=='number'||!isFinite(v)||v<0)return false;
  return m.tipo==='dinheiro'||(Number.isInteger(v)&&v<=52)}
+function guardadoOk(g){return g&&txt(g.nome,60)&&num(g.valor)&&g.valor>0&&num(g.pct)&&g.pct<=300&&num(g.cdi)&&g.cdi<=100&&/^\d{4}-\d{2}-\d{2}$/.test(g.data)?{nome:g.nome,valor:g.valor,pct:g.pct,cdi:g.cdi,data:g.data}:null}
 function ler(o,atual){
  if(!o||!o.valores)return null;var c=configOk(o.config)?o.config:atual&&atual.config;
  if(!c||!c.metas.every(function(m){return valido(m,o.valores[m.id])}))return null;
- var d={config:c,valores:{},datas:{},tarefas:atual?atual.tarefas:[]};
+ var d={config:c,valores:{},datas:{},tarefas:atual?atual.tarefas:[],guardado:guardadoOk(o.guardado)||(atual&&atual.guardado)||null};
  c.metas.forEach(function(m){d.valores[m.id]=o.valores[m.id];var t=o.datas&&o.datas[m.id];if(typeof t==='string'&&!isNaN(Date.parse(t)))d.datas[m.id]=t});
  if(Array.isArray(o.tarefas))d.tarefas=o.tarefas.filter(function(t){return t&&typeof t.txt==='string'&&t.txt.trim()}).map(function(t){return{txt:t.txt.slice(0,160),custo:num(t.custo)?t.custo:0,dur:DUR.indexOf(t.dur)>0?t.dur:'',prazo:/^\d{4}-\d{2}-\d{2}$/.test(t.prazo)?t.prazo:'',ok:t.ok===true}});
  return d}
@@ -277,13 +280,14 @@ function barra(tick){var b=el('div','bar');b.append(el('i'));if(tick)b.append(el
 var ref={},refA={};
 function mudar(id,v){dados.valores[id]=v;dados.datas[id]=new Date().toISOString();var ok=salvar();pintar();if(ok)toast('Salvo')}
 function montar(){
- METAS=dados.config.metas;AREAS=dados.config.areas;['meses','areas','grupos'].forEach(function(i){$(i).textContent=''});
+ gd=null;METAS=dados.config.metas;AREAS=dados.config.areas;['meses','areas','grupos'].forEach(function(i){$(i).textContent=''});
  MES.forEach(function(m){$('meses').append(el('span','',m.slice(0,3)))});
  AREAS.forEach(function(a){
   var l=el('div','area-l'),b=barra(),n=el('b');l.append(el('span','',a),b,n);$('areas').append(l);
   var g=el('div','grupo'),c=el('div'),s=el('p'),ms=el('div','metas');c.append(el('h3','',a),s);if(ADES[a])c.insertAdjacentHTML('beforeend',ADES[a]);g.append(c,ms);$('grupos').append(g);
   refA[a]={b:b,n:n,s:s};
-  METAS.filter(function(m){return m.area===a}).forEach(function(m){ms.append(cartao(m))})})}
+  METAS.filter(function(m){return m.area===a}).forEach(function(m){ms.append(cartao(m))});
+  if(!gd&&METAS.some(function(m){return m.area===a&&m.tipo==='dinheiro'}))ms.append(cartaoGuardado())})}
 function cartao(m){
  var c=el('article','meta'),cab=el('div','cab'),chip=el('span','chip'),h=el('h4','',m.nome),val=el('div','val'),v1=el('span'),v2=el('span'),b=barra(true),ps=el('p','passo'),q=el('p','quando');
  h.id='h-'+m.id;cab.append(h,chip);val.append(v1,v2);c.append(cab,val,b,ps);
@@ -311,7 +315,7 @@ function lerBRL(s){s=s.replace(/R\$|\s/g,'');
  if(/^\d+\.\d{1,2}$/.test(s))return parseFloat(s);return NaN}
 function larg(b,p,e){b.querySelector('i').style.width=p*100+'%';var u=b.querySelector('u');if(u){u.style.left=e*100+'%';u.hidden=e<=0}}
 function pintar(){
- listar();
+ listar();pintarGuardado();
  var x=painel(),t=x.t;
  $('g-num').textContent=pct(x.p)+'%';
  x.ar.forEach(function(a){var r=refA[a.nome];larg(r.b,a.p);r.n.textContent=pct(a.p)+'%';r.s.textContent=pct(a.p)+'% concluído'});
@@ -330,6 +334,34 @@ function pintar(){
   if(r.inp){if(document.activeElement!==r.inp||valido(a.m,lerBRL(r.inp.value)))r.inp.value=a.m.tipo==='dinheiro'?v.toLocaleString('pt-BR',{minimumFractionDigits:v%1?2:0,maximumFractionDigits:2}):v;r.er.textContent='';r.inp.removeAttribute('aria-invalid');
    if(a.m.tipo==='semanas'&&!t.antes&&v>t.sem+1)r.er.textContent='Confira: você marcou '+v+', mas só '+(t.sem===1?'passou 1 semana':'passaram '+t.sem+' semanas')+' do ano.'}
   if(r.cks)r.cks.forEach(function(c,i){c.ck.checked=v[i];c.li.className=!v[i]&&a.m.marcos[i][1]<=t.mes?'venc':''})})}
+
+/* ---------- outro dinheiro guardado (fora das metas) ---------- */
+function diasUteis(iso){var a=iso.split('-').map(Number),d=Date.UTC(a[0],a[1]-1,a[2]),h=new Date(),f=Date.UTC(h.getFullYear(),h.getMonth(),h.getDate()),n=0;
+ for(;d<f;d+=864e5){var s=new Date(d).getUTCDay();if(s&&s<6)n++}return n}
+function rende(g){var dia=(Math.pow(1+g.cdi/100,1/252)-1)*g.pct/100,v=g.valor*Math.pow(1+dia,diasUteis(g.data));return{hoje:v,mes:v*(Math.pow(1+dia,21)-1)}}
+function cent(v){return Math.round(v*100)/100}
+function reservas(){return METAS.reduce(function(s,m){return s+(m.tipo==='dinheiro'?dados.valores[m.id]:0)},0)}
+var gd=null;
+function cartaoGuardado(){
+ var c=el('article','meta'),cab=el('div','cab'),f=el('form'),er=el('p','erro'),ps=el('p','passo'),v=el('div','val'),v1=el('span'),v2=el('span'),q=el('p','quando'),b=el('button','btn','Salvar'),in_={};
+ c.id='guardado';f.id='g-form';f.noValidate=true;cab.append(el('h4','','Outro dinheiro guardado'),el('span','chip','Fora da meta'));v.append(v1,v2);er.id='g-erro';er.setAttribute('role','alert');
+ [['nome','Onde está','text'],['valor','Saldo (R$)','decimal'],['pct','Rende (% do CDI)','decimal'],['cdi','CDI ao ano (%)','decimal']].forEach(function(k){
+  var w=el('div','cx'),l=el('label','',k[1]),i=el('input');i.id='g-'+k[0];l.htmlFor=i.id;i.inputMode=k[2];i.autocomplete='off';i.setAttribute('aria-describedby','g-erro');if(k[0]==='nome')i.maxLength=60;w.append(l,i);f.append(w);in_[k[0]]=i});
+ f.append(b,er);
+ f.onsubmit=function(e){e.preventDefault();var x={nome:in_.nome.value.trim(),valor:in_.valor.value.trim()?lerBRL(in_.valor.value):0,pct:lerPct(in_.pct.value),cdi:lerPct(in_.cdi.value),data:hojeISO()},a=dados.guardado;
+  if(x.valor===0&&a){dados.guardado=null;if(salvar())toast('Valor retirado.');encher();pintar();return}
+  if(a&&a.valor===x.valor)x.data=a.data;
+  var g=guardadoOk(x);if(!g){er.textContent=!x.nome?'Escreva onde o dinheiro está.':!(x.valor>0)?'Digite o saldo em reais, como 1500 ou 1.500,50.':'Digite as porcentagens só com números, como 100 ou 13,65.';return}
+  dados.guardado=g;er.textContent='';var ok=salvar();encher();pintar();if(ok)toast('Salvo')};
+ c.append(cab,v,ps,f,q);
+ function encher(){var g=dados.guardado;in_.nome.value=g?g.nome:'';in_.valor.value=g?g.valor.toLocaleString('pt-BR',{minimumFractionDigits:g.valor%1?2:0,maximumFractionDigits:2}):'';in_.pct.value=g?String(g.pct).replace('.',','):'';in_.cdi.value=g?String(g.cdi).replace('.',','):'13,65'}
+ gd={v:v,v1:v1,v2:v2,ps:ps,q:q};encher();return c}
+function lerPct(s){s=s.replace(/[%\s]/g,'').replace(',','.');return /^\d+(\.\d+)?$/.test(s)?parseFloat(s):NaN}
+function pintarGuardado(){if(!gd)return;var g=dados.guardado;gd.v.hidden=!g;
+ if(!g){gd.ps.textContent='Dinheiro que você quer acompanhar à parte. Não conta na porcentagem das metas.';gd.q.textContent='CDI de referência: 13,65% ao ano em dezembro de 2026. Atualize quando ele mudar.';return}
+ var x=rende(g);gd.v1.textContent=g.nome+': '+brl(cent(x.hoje));gd.v2.textContent='+ '+brl(cent(x.mes))+' por mês';
+ gd.ps.textContent='Total guardado, com a reserva: '+brl(cent(reservas()+x.hoje))+'.';
+ gd.q.textContent='Rendimento estimado, antes do imposto, sobre '+brl(g.valor)+' informados em '+dataBR(g.data)+'. Confira no app do banco e atualize o saldo de vez em quando.'}
 
 /* ---------- a fazer ---------- */
 function hojeISO(){var h=new Date();return h.getFullYear()+'-'+String(h.getMonth()+1).padStart(2,'0')+'-'+String(h.getDate()).padStart(2,'0')}
@@ -367,6 +399,7 @@ function resumo(){var x=painel(),t=x.t,l=['Quero um conselho sobre as minhas met
   l.push('  '+a.txt+', '+pct(a.p)+'% feito, plano até hoje '+pct(a.e)+'%. Situação: '+a.st[1].replace(/^\W+/,'')+'. '+a.passo);
   if(a.m.tipo==='marcos')a.m.marcos.forEach(function(k,i){l.push('  ['+(v[i]?'x':' ')+'] '+k[0]+' (até '+fimMes(k[1])+')')});
   l.push('  Última atualização: '+(dados.datas[a.m.id]?new Date(dados.datas[a.m.id]).toLocaleDateString('pt-BR'):'nenhuma'))});
+ if(dados.guardado){var g=dados.guardado,rg=rende(g);l.push('','Outro dinheiro guardado, fora da meta de reserva: '+g.nome+', cerca de '+brl(cent(rg.hoje))+', rende '+String(g.pct).replace('.',',')+'% do CDI. Total guardado com a reserva: '+brl(cent(reservas()+rg.hoje))+'.')}
  var ab=ordenadas().filter(function(t){return !t.ok});if(ab.length){l.push('','Tarefas em aberto que pedem tempo e gasto maior'+(gasto()?' (custo total estimado: '+brl(gasto())+')':'')+':');ab.forEach(function(t){var i=info(t);l.push('- '+t.txt+(i?' ('+i+')':''))})}
  l.push('','Analise com senso crítico, sem elogio automático. Diga qual meta merece prioridade agora, o que eu deveria ajustar ou cortar e um próximo passo concreto pra esta semana. Se faltar contexto, me pergunte antes.');
  return l.join('\n')}
@@ -377,7 +410,7 @@ $('conselho').onclick=function(){var s=resumo(),certo=function(){toast('Resumo c
  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(s).then(certo,plano);else plano()};
 $('dlg-f').onclick=function(){$('dlg').close()};
 $('baixar').onclick=function(){var h=new Date(),d=[h.getFullYear(),h.getMonth()+1,h.getDate()].map(function(n){return String(n).padStart(2,'0')}).join('-');
- var a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:CHAVE,versao:1,config:dados.config,valores:dados.valores,datas:dados.datas,tarefas:dados.tarefas},null,2)],{type:'application/json'}));a.download='metas-2027-copia-'+d+'.json';document.body.append(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},2000);toast('Cópia baixada: '+a.download)};
+ var a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:CHAVE,versao:1,config:dados.config,valores:dados.valores,datas:dados.datas,tarefas:dados.tarefas,guardado:dados.guardado},null,2)],{type:'application/json'}));a.download='metas-2027-copia-'+d+'.json';document.body.append(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},2000);toast('Cópia baixada: '+a.download)};
 $('restaurar').onclick=$('comecar').onclick=function(){$('arq').click()};
 $('arq').onchange=function(){var f=this.files[0],me=this;if(!f)return;var rd=new FileReader();
  rd.onload=function(){me.value='';var n=null;try{var o=JSON.parse(rd.result);if(o.app===CHAVE||o.app===ANTIGA){n=ler(o,dados);if(!n&&!dados&&!o.config){toast('Essa cópia só tem os valores. Carregue primeiro o arquivo minhas-metas-2027.json.');return}}}catch(e){}
